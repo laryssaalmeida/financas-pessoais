@@ -162,11 +162,11 @@
   .prev-valor{font-family:"Montserrat",sans-serif;font-weight:700;font-size:36px;letter-spacing:-.5px;position:relative;margin:2px 0 6px}
   .prev-dif{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;position:relative}
   .prev-dif.desce{background:rgba(124,197,154,.2);color:#B5F5CC}.prev-dif.sobe{background:rgba(254,202,202,.18);color:#FECACA}
-  .prev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px;position:relative}
-  .prev-tile{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px;min-width:0}
-  .prev-tile small{font-size:11.5px;opacity:.75;line-height:1.3}
-  .prev-tile b{font-family:"Montserrat",sans-serif;font-size:16px}
-  .prev-ic{font-size:15px;opacity:.9}
+  .prev-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;position:relative}
+  .prev-tile{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .prev-tile small{font-size:10.5px;opacity:.75;line-height:1.2}
+  .prev-tile b{font-family:"Montserrat",sans-serif;font-size:13px;white-space:nowrap}
+  .prev-ic{font-size:12px;opacity:.9}
   .lateral{display:none}
   .grid-inicio,.grade-cartoes{display:block}
 
@@ -892,10 +892,11 @@ function cardPrevisao(){
   const ult=[1,2,3].map(i=>totalPessoaMes(somaMes(mesAtual,-i+1),'Larissa').ent).filter(v=>v>0);
   const media=ult.length?ult.reduce((a,b)=>a+b,0)/ult.length:0;
   const atual=totalPessoaMes(mesAtual,'Larissa').desp, dif=comp-atual;
-  const tiles=[['🏠','Contas fixas e assinaturas',tp.tContas],['💳','Meu cartão',tp.tFat],
-    ...outros.map(([p,v])=>[p==='Mãe'?'👩':'🧑',p==='Mãe'?'Da mãe (ela te passa)':'Do namorado (ele te passa)',v])];
-  if(outros.length) tiles.push(['Σ','Total que vai sair',comp+outros.reduce((x,o)=>x+o[1],0)]);
-  if(media) tiles.push(['📈','Sobraria, se entrar a média',media-comp]);
+  const minhas=comFiltro('Larissa',()=>comprasDoMes(prox));
+  const ehAss=c=>c.recorrente||c.categoria==='Assinaturas';
+  const tiles=[['💳','Meu cartão',minhas.filter(c=>!ehAss(c)).reduce((x,c)=>x+c.valorParcela,0)],
+    ['🔁','Assinaturas',minhas.filter(ehAss).reduce((x,c)=>x+c.valorParcela,0)],
+    ...outros.filter(o=>o[0]==='Mãe').map(([p,v])=>['👩','Da mãe',v])];
   return `<div class="sec"><div class="prev-tech">
     <div class="prev-glow"></div>
     <div class="prev-top"><span class="prev-chip"><i></i>PREVISÃO · FUTURO</span><span class="prev-mes">${nomeMes(prox)}</span></div>
