@@ -434,7 +434,7 @@ function telaInicio(){
   return h;
 }
 function telaDetalhes(){
-  const t=totais(mesAtual);
+  const t=filtroPessoa==='Todos'?totalPessoaMes(mesAtual,'Larissa'):totais(mesAtual);
   const pct=t.desp>0?Math.min(100,Math.round(t.pago/t.desp*100)):0;
   const temDados=D.entradas.length||D.contas.length||D.cartoes.length||D.gastos.length;
   let h='';
@@ -445,12 +445,12 @@ function telaDetalhes(){
   if(temDados) h+=alertaHTML();
 
   h+=`<div class="grid-inicio"><div>`;
-  h+=`<div class="sec"><div class="card"><div class="sec-tit" style="margin:0"><h3>Contas do mês</h3><b>${pct}% pago</b></div>
+  h+=`<div class="sec"><div class="card"><div class="sec-tit" style="margin:0"><h3>${filtroPessoa==='Todos'?'Minhas contas do mês':'Contas do mês'}</h3><b>${pct}% pago</b></div>
     <div class="barra"><i style="width:${pct}%"></i></div>
     <div class="barra-legenda"><span>Pago ${brl(t.pago)}</span><span>Total ${brl(t.desp)}</span></div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;text-align:center;font-size:12px;color:var(--sub)">
       <div>Contas fixas<br><b style="color:var(--txt);font-size:14px">${brl(t.tContas)}</b></div>
-      <div>Cartões<br><b style="color:var(--txt);font-size:14px">${brl(t.tFat)}</b></div>
+      <div>${filtroPessoa==='Todos'?'Meu cartão':'Cartões'}<br><b style="color:var(--txt);font-size:14px">${brl(t.tFat)}</b></div>
       <div>Dia a dia<br><b style="color:var(--txt);font-size:14px">${brl(t.tGas)}</b></div>
     </div></div></div>`;
 
