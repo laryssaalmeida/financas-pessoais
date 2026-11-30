@@ -145,6 +145,9 @@
   .cartao-lim .barra{background:rgba(255,255,255,.25);height:6px;margin:5px 0 0}
   .cartao-lim .barra i{background:#fff}
   .tipo-ent{font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px;background:var(--lilas);color:var(--roxo);margin-left:4px}
+.previsao h3,.previsao .prev-grande,.previsao .linhas div b{color:#fff!important}
+  .previsao small,.previsao .linhas div{color:rgba(255,255,255,.85)!important}
+  .previsao .linhas div b.verde{color:#B5F5CC!important}.previsao .linhas div b.verm{color:#FECACA!important}
   .lateral{display:none}
   .grid-inicio,.grade-cartoes{display:block}
 
@@ -785,9 +788,9 @@ function cardPrevisao(){
   const comp=tp.tContas+tp.tFat;
   const ult=[1,2,3].map(i=>totais(somaMes(mesAtual,-i+1)).ent).filter(v=>v>0);
   const media=ult.length?ult.reduce((a,b)=>a+b,0)/ult.length:0;
-  return `<div class="sec"><div class="card" style="background:var(--lilas);border:2px dashed #7CC59A;box-shadow:none">
-    <span style="display:inline-block;background:#1E6B3E;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-bottom:8px">📅 FUTURO · AINDA NÃO É AGORA</span>
-    <div class="sec-tit" style="margin:0"><h3>Previsão de ${MESES[Number(prox.split('-')[1])-1]}</h3></div>
+  return `<div class="sec"><div class="card previsao" style="background:linear-gradient(135deg,#2F855A,#1E6B3E);color:#fff;border:2px dashed #9AD1AE;box-shadow:none">
+    <span style="display:inline-block;background:#fff;color:#1E6B3E;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-bottom:8px">📅 FUTURO · AINDA NÃO É AGORA</span>
+    <div class="sec-tit" style="margin:0"><h3 style="font-size:18px">Previsão de <span style="background:#fff;color:#1E6B3E;padding:3px 12px;border-radius:10px;text-transform:uppercase;letter-spacing:1px;font-size:20px">${MESES[Number(prox.split('-')[1])-1]}</span></h3></div>
     <small style="color:var(--sub)">Já comprometido</small>
     <div class="prev-grande">${brl(comp)}</div>
     <div class="linhas"><div>Contas fixas e assinaturas<b>${brl(tp.tContas)}</b></div><div>Parcelas do cartão<b>${brl(tp.tFat)}</b></div>
