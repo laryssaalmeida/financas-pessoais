@@ -370,6 +370,7 @@ function telaInicio(){
     h+=`<div class="sec"><div class="card vazio"><div class="bola">✨</div><b>Comece cadastrando suas contas</b><p style="margin:6px 0 14px">Aluguel, luz, cartão, o que entra no mês. O sistema soma tudo sozinho.</p>
     <button class="btn-sec" onclick="carregarExemplo()">Ver com dados de exemplo</button></div></div>`;
   }
+  if(temDados) h+=cardPessoasInicio();
   if(temDados) h+=alertaHTML();
   h+=`<div class="sec"><div class="atalhos">
     <button class="atalho" onclick="formEntrada()"><span class="bola">💰</span>Entrada</button>
@@ -729,6 +730,23 @@ function cardDivisao(){
   const linhas=PESSOAS.map(p=>{const t=totalPessoaMes(mesAtual,p);return {p,desp:t.desp,falta:t.aPagar};}).filter(x=>x.desp>0);
   if(linhas.length<2)return '';
   return `<div class="card" style="margin-bottom:14px"><div class="sec-tit" style="margin-bottom:6px"><h3>Quem paga o quê</h3></div><div class="linhas">${linhas.map(x=>`<div><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${COR_PESSOA[x.p]};margin-right:6px"></i>${x.p}</span><b>${brl(x.desp)}</b></div>`).join('')}</div><small style="color:var(--sub);font-size:12px">Toque em um nome lá em cima para ver só as contas dessa pessoa.</small></div>`;
+}
+
+function cardPessoasInicio(){
+  const ts=PESSOAS.map(p=>({p,t:totalPessoaMes(mesAtual,p)}));
+  const total=ts.reduce((s,x)=>s+x.t.desp,0);
+  if(!total) return '';
+  if(filtroPessoa!=='Todos') return `<div class="sec"><button class="btn-sec" style="margin:0" onclick="filtroPessoa='Todos';render()">‹ Voltar para a divisão de todos</button></div>`;
+  const barra=ts.filter(x=>x.t.desp>0).map(x=>`<i style="display:block;height:100%;width:${x.t.desp/total*100}%;background:${COR_PESSOA[x.p]}"></i>`).join('');
+  const cards=ts.map(x=>{const c=COR_PESSOA[x.p];const eu=x.p==='Larissa';
+    return `<button onclick="filtroPessoa='${x.p}';render()" style="text-align:left;background:${c}14;border:2px solid ${c}33;border-radius:16px;padding:10px;min-width:0">
+      <div style="display:flex;align-items:center;gap:6px;font-weight:700;color:${c};font-size:14px"><i style="width:10px;height:10px;border-radius:50%;background:${c};display:inline-block"></i>${eu?'Eu':x.p}</div>
+      <div style="font-family:Montserrat,sans-serif;font-weight:700;font-size:clamp(13px,3.8vw,20px);margin:6px 0 2px;white-space:nowrap">${brl(x.t.desp)}</div>
+      <small style="color:var(--sub);font-size:12px">${eu?(x.t.aPagar>0?'Falta pagar '+brl(x.t.aPagar):'Tudo pago ✓'):(x.t.desp>0?'Me deve este mês':'Nada este mês')}</small></button>`;}).join('');
+  return `<div class="sec"><div class="card"><div class="sec-tit"><h3>De quem é cada conta</h3><small style="color:var(--sub)">Total ${brl(total)}</small></div>
+    <div style="display:flex;height:14px;border-radius:10px;overflow:hidden;background:var(--lilas);margin-bottom:14px">${barra}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${cards}</div>
+    <small style="display:block;color:var(--sub);font-size:12px;margin-top:10px">Toque em um nome para ver só as contas dessa pessoa.</small></div></div>`;
 }
 
 /* ================= GRUPOS ================= */
