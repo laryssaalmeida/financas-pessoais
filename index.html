@@ -222,6 +222,7 @@
   </header>
 
   <div class="resumo" id="resumo"></div>
+  <div class="sec" id="filtroPessoas"></div>
   <main id="tela"></main>
 </div>
 
@@ -287,7 +288,7 @@ function status(pago,venc){
 
 /* ================= CÁLCULOS ================= */
 function contasDoMes(m){
-  return D.contas.filter(c=>{
+  return D.contas.filter(c=>daPessoa(c)).filter(c=>{
     if(c.inicio && difMes(c.inicio,m)<0) return false;
     if(c.freq==='anual') return Number(m.split('-')[1])===Number(c.mesAnual||1);
     return true;
@@ -300,7 +301,7 @@ function contasDoMes(m){
   }).sort((a,b)=>a.venc-b.venc);
 }
 function comprasDoMes(m,cartaoId){
-  return D.compras.filter(c=>!cartaoId||c.cartaoId===cartaoId).map(c=>{
+  return D.compras.filter(c=>daPessoa(c)&&(!cartaoId||c.cartaoId===cartaoId)).map(c=>{
     const i=difMes(c.mesInicio,m); const p=Number(c.parcelas)||1;
     if(i<0||i>=p) return null;
     return {...c,valorParcela:num(c.valor)/p,parcelaTxt:p>1?(i+1)+'/'+p:'à vista',falta:num(c.valor)/p*(p-i),fim:somaMes(c.mesInicio,p-1)};
@@ -314,8 +315,8 @@ function faturasDoMes(m){
     return {...c,total,compras,venc:dataVenc(m,c.vencimento),pago:!!D.faturasPagas[k],chave:k};
   });
 }
-function entradasDoMes(m){return D.entradas.filter(e=>(e.data||'').slice(0,7)===m).sort((a,b)=>b.data.localeCompare(a.data));}
-function gastosDoMes(m){return D.gastos.filter(e=>(e.data||'').slice(0,7)===m).sort((a,b)=>b.data.localeCompare(a.data));}
+function entradasDoMes(m){return D.entradas.filter(e=>daPessoa(e)&&(e.data||'').slice(0,7)===m).sort((a,b)=>b.data.localeCompare(a.data));}
+function gastosDoMes(m){return D.gastos.filter(e=>daPessoa(e)&&(e.data||'').slice(0,7)===m).sort((a,b)=>b.data.localeCompare(a.data));}
 
 function totais(m){
   const ent=entradasDoMes(m).reduce((s,x)=>s+num(x.valor),0);
@@ -342,7 +343,9 @@ function renderTopo(){
   const t=totais(mesAtual);
   document.getElementById('mesNome').textContent=nomeMes(mesAtual);
   const sv=document.getElementById('saldoValor');
-  sv.textContent=brl(t.sobra);
+  const outra=filtroPessoa==='Mãe'||filtroPessoa==='Namorado';
+  sv.textContent=brl(outra?t.desp:t.sobra);
+  document.querySelector('.saldo small').textContent=outra?('Total de '+(filtroPessoa==='Mãe'?'minha mãe':'meu namorado')+' no mês'):'Sobra do mês';
   document.getElementById('resumo').innerHTML=`
     <div class="mini"><div class="bola" style="background:var(--verde-bg);color:var(--verde)">↑</div><div><small>Entrou</small><b>${brl(t.ent)}</b></div></div>
     <div class="mini"><div class="bola" style="background:var(--verm-bg);color:var(--verm)">↓</div><div><small>Total de contas</small><b>${brl(t.desp)}</b></div></div>
@@ -352,7 +355,7 @@ function renderTopo(){
 
 /* ================= TELAS ================= */
 function render(){
-  renderTopo();
+  renderTopo();renderPessoas();
   document.querySelectorAll('nav button, .lateral button[data-aba]').forEach(b=>b.classList.toggle('on',b.dataset.aba===aba));
   const t=document.getElementById('tela');
   t.innerHTML = ({inicio:telaInicio,entradas:telaEntradas,contas:telaContas,cartoes:telaCartoes,gastos:telaGastos,metas:telaMetas})[aba]();
@@ -458,7 +461,7 @@ function telaContas(){
   if(!l.length) h+=`<div class="vazio"><div class="bola">🧾</div>Nenhuma conta aqui.<br>Cadastre aluguel, luz, água, internet...</div>`;
   l.forEach(c=>{const s=status(c.pago,c.venc);
     h+=`<div class="item"><div class="bola" onclick="formConta('${c.id}')">${ICONES[c.categoria]||'🧾'}</div>
-    <div class="item-info" onclick="formConta('${c.id}')"><b>${esc(c.nome)}</b><small>Vence ${fmtData(c.venc)} · ${c.freq==='anual'?'anual':'mensal'}</small></div>
+    <div class="item-info" onclick="formConta('${c.id}')"><b>${esc(c.nome)}</b>${tagPessoa(c)}<small>Vence ${fmtData(c.venc)} · ${c.freq==='anual'?'anual':'mensal'}</small></div>
     <div class="item-dir"><b>${brl(c.valorMes)}</b><span class="pill ${s.cls}">${s.txt}</span></div>
     <button class="btn-pagar ${c.pago?'feito':''}" onclick="marcar('conta','${c.chave}')">${c.pago?'Desfazer':'Paguei'}</button></div>`;});
   return h+`</div></div>`;
@@ -466,7 +469,7 @@ function telaContas(){
 
 function telaCartoes(){
   const fs=faturasDoMes(mesAtual);
-  let h=`<div class="sec"><div class="dupla"><button class="btn-sec" onclick="formCartao()">+ Cartão</button><button class="btn-add" onclick="formCompra()">+ Compra</button></div>`;
+  let h=`<div class="sec"><div class="dupla"><button class="btn-sec" onclick="formCartao()">+ Cartão</button><button class="btn-add" onclick="formCompra()">+ Compra</button></div>`+cardDivisao();
   if(!fs.length) h+=`<div class="card vazio"><div class="bola">💳</div>Cadastre seus cartões para acompanhar as faturas e as compras parceladas.</div>`;
   h+=`<div class="grade-cartoes">`;
   fs.forEach(f=>{const s=status(f.pago,f.venc);
@@ -477,7 +480,7 @@ function telaCartoes(){
       ${f.total>0?`<button class="btn-pagar ${f.pago?'feito':''}" onclick="marcar('fatura','${f.chave}')">${f.pago?'✓ Paga':'Paguei'}</button>`:''}</div>${limiteHTML(f)}</div>`;
     if(f.compras.length){h+=`<div class="card" style="margin:-4px 0 14px">`;
       ordenarPorGrupo(f.compras).forEach(c=>{const cg=c.grupo?corGrupo(c.grupo):'';h+=`<div class="item" onclick="formCompra('${c.id}')" style="${cg?`border-left:4px solid ${cg};padding-left:10px;background:${cg}12`:''}"><div class="bola">${ICONES[c.categoria]||'🛍'}</div>
-        <div class="item-info"><b>${esc(c.desc)}</b>${c.grupo?`<span class="tipo-ent" style="background:${cg}22;color:${cg};margin:0 0 3px;display:inline-block">${esc(c.grupo)}</span><br>`:''}<small>${Number(c.parcelas)>1?`Parcela ${c.parcelaTxt} · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)}`:'À vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;});
+        <div class="item-info"><b>${esc(c.desc)}</b>${tagPessoa(c)}${c.grupo&&!['Mãe','Namorado'].includes(c.grupo)?`<span class="tipo-ent" style="background:${cg}22;color:${cg};margin:0 0 3px;display:inline-block">${esc(c.grupo)}</span><br>`:''}<small>${Number(c.parcelas)>1?`Parcela ${c.parcelaTxt} · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)}`:'À vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;});
       h+=`</div>`;}
     h+=`</div>`;
   });
@@ -489,7 +492,7 @@ function telaGastos(){
   let h=`<div class="sec"><button class="btn-add" onclick="formGasto()">+ Novo gasto</button><div class="card">`;
   if(!l.length) h+=`<div class="vazio"><div class="bola">🛒</div>Mercado, farmácia, gasolina, lanche...<br>Lance aqui o que pagou no Pix, débito ou dinheiro.</div>`;
   l.forEach(g=>{h+=`<div class="item" onclick="formGasto('${g.id}')"><div class="bola">${ICONES[g.categoria]||'📌'}</div>
-    <div class="item-info"><b>${esc(g.desc)}</b><small>${fmtISO(g.data)} · ${esc(g.categoria)}${g.forma?' · '+esc(g.forma):''}</small></div><div class="item-dir"><b class="verm">${brl(num(g.valor))}</b></div></div>`;});
+    <div class="item-info"><b>${esc(g.desc)}</b>${tagPessoa(g)}<small>${fmtISO(g.data)} · ${esc(g.categoria)}${g.forma?' · '+esc(g.forma):''}</small></div><div class="item-dir"><b class="verm">${brl(num(g.valor))}</b></div></div>`;});
   return h+`</div></div>`;
 }
 
@@ -537,6 +540,7 @@ function formConta(cid){
     ${cid?`<div class="campo"><label>Valor só de ${nomeMes(mesAtual)} (opcional)</label><input id="f_valorMes" type="number" step="0.01" inputmode="decimal" value="${vm}"><div class="dica">Use para contas que mudam todo mês, como luz e água.</div></div>`:''}
     ${campo('dia','Dia do vencimento','number',c.dia,'min="1" max="31"')}
     ${sel('categoria','Categoria',CATEGORIAS,c.categoria)}
+    ${sel('pessoa','De quem é',PESSOAS,c.pessoa||(filtroPessoa!=='Todos'?filtroPessoa:'Larissa'))}
     ${sel('freq','Repete',[['mensal','Todo mês'],['anual','Uma vez por ano']],c.freq)}
     ${sel('mesAnual','Se for anual, em qual mês',MESES.map((m,i)=>[i+1,m]),c.mesAnual||Number(mesAtual.split('-')[1]))}
     ${acoes(`salvarConta('${cid||''}')`,cid?`excluir('contas','${cid}')`:'')}`);
@@ -544,7 +548,7 @@ function formConta(cid){
 function salvarConta(cid){
   if(!v('nome')||!num(v('valor'))) return toast('Preencha nome e valor');
   const antigo=D.contas.find(x=>x.id===cid)||{};
-  const o={...antigo,id:cid||id(),nome:v('nome'),tipo:v('tipo'),valor:num(v('valor')),dia:Number(v('dia'))||1,categoria:v('categoria'),freq:v('freq'),mesAnual:Number(v('mesAnual')),inicio:antigo.inicio||mesAtual};
+  const o={...antigo,id:cid||id(),nome:v('nome'),tipo:v('tipo'),valor:num(v('valor')),dia:Number(v('dia'))||1,categoria:v('categoria'),freq:v('freq'),mesAnual:Number(v('mesAnual')),inicio:antigo.inicio||mesAtual,pessoa:v('pessoa')};
   if(cid){const k=cid+'|'+mesAtual;const vm=v('valorMes');if(vm==='')delete D.valoresMes[k];else D.valoresMes[k]=num(vm);}
   D.contas=D.contas.filter(x=>x.id!==o.id).concat(o);salvar();fecharModal();render();toast('Conta salva');
 }
@@ -596,6 +600,7 @@ function formCompra(cid){
       <div id="fcAnd" style="display:none"><div class="campo"><label>Na fatura de ${nomeMes(mesAtual)}, estou na parcela</label>
         <input id="f_parcAtual" type="number" min="1" inputmode="numeric" placeholder="Ex.: 3" oninput="fcAtualiza()"><div class="dica" id="fcDeTotal"></div></div></div></div>
     ${sel('categoria','Categoria',CATEGORIAS,c.categoria)}
+    ${sel('pessoa','De quem é',PESSOAS,c.pessoa||(filtroPessoa!=='Todos'?filtroPessoa:'Larissa'))}
     <div class="campo"><label>Grupo (opcional)</label><input id="f_grupo" list="listaGrupos" value="${esc(c.grupo||'')}" placeholder="Ex.: Mentoria Rejane"><datalist id="listaGrupos">${[...new Set(D.compras.map(x=>x.grupo).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist><div class="dica">Compras do mesmo grupo ficam juntas e com a mesma cor.</div></div>
     <div class="card" id="fcResumo" style="background:var(--lilas);box-shadow:none;margin-bottom:14px;font-size:14px"></div>
     ${acoes(`salvarCompra('${cid||''}')`,cid?`excluir('compras','${cid}')`:'')}`);
@@ -632,7 +637,7 @@ function fcAtualiza(){
 function salvarCompra(cid){
   const r=fcCalc();
   if(!v('desc')||!r.total) return toast('Preencha descrição e valor');
-  const o={id:cid||id(),cartaoId:v('cartao'),desc:v('desc'),valor:Math.round(r.total*100)/100,parcelas:r.n,mesInicio:r.ini,categoria:v('categoria'),grupo:v('grupo')};
+  const o={id:cid||id(),cartaoId:v('cartao'),desc:v('desc'),valor:Math.round(r.total*100)/100,parcelas:r.n,mesInicio:r.ini,categoria:v('categoria'),grupo:v('grupo'),pessoa:v('pessoa')};
   D.compras=D.compras.filter(x=>x.id!==o.id).concat(o);salvar();fecharModal();render();if(!checarLimite(o.categoria))toast('Compra salva');
 }
 
@@ -643,12 +648,13 @@ function formGasto(gid){
     ${campo('valor','Valor (R$)','number',g.valor)}
     ${campo('data','Data','date',g.data)}
     ${sel('categoria','Categoria',CATEGORIAS,g.categoria)}
+    ${sel('pessoa','De quem é',PESSOAS,g.pessoa||(filtroPessoa!=='Todos'?filtroPessoa:'Larissa'))}
     ${sel('forma','Como pagou',['Pix','Débito','Dinheiro','Boleto'],g.forma)}
     ${acoes(`salvarGasto('${gid||''}')`,gid?`excluir('gastos','${gid}')`:'')}`);
 }
 function salvarGasto(gid){
   if(!v('desc')||!num(v('valor'))) return toast('Preencha descrição e valor');
-  const o={id:gid||id(),desc:v('desc'),valor:num(v('valor')),data:v('data')||hojeISO(),categoria:v('categoria'),forma:v('forma')};
+  const o={id:gid||id(),desc:v('desc'),valor:num(v('valor')),data:v('data')||hojeISO(),categoria:v('categoria'),forma:v('forma'),pessoa:v('pessoa')};
   D.gastos=D.gastos.filter(x=>x.id!==o.id).concat(o);salvar();fecharModal();render();if(!checarLimite(o.categoria))toast('Gasto salvo');
 }
 
@@ -702,6 +708,27 @@ function carregarExemplo(){
   D.depositos=[{id:id(),metaId:r1,valor:300,data:somaMes(m,-2)+'-10'},{id:id(),metaId:r1,valor:300,data:somaMes(m,-1)+'-10'},{id:id(),metaId:r1,valor:150,data:d(10)},{id:id(),metaId:r2,valor:100,data:d(10)}];
   D.limites={'Alimentação':400,'Transporte':140,'Lazer':150};
   salvar();render();toast('Dados de exemplo carregados');
+}
+
+/* ================= PESSOAS ================= */
+const PESSOAS=['Larissa','Mãe','Namorado'];
+const COR_PESSOA={'Larissa':'#1E6B3E','Mãe':'#BE185D','Namorado':'#2563EB'};
+let filtroPessoa='Todos';
+function pessoaDe(x){return x.pessoa||'Larissa';}
+function daPessoa(x){return filtroPessoa==='Todos'||pessoaDe(x)===filtroPessoa;}
+function tagPessoa(x){const p=pessoaDe(x);if(p==='Larissa')return '';const c=COR_PESSOA[p]||'#64748B';return `<span class="tipo-ent" style="background:${c}1f;color:${c};margin-left:0">${esc(p)}</span> `;}
+function totalPessoaMes(m,p){const f=filtroPessoa;filtroPessoa=p;const t=totais(m);filtroPessoa=f;return t;}
+function renderPessoas(){
+  const el=document.getElementById('filtroPessoas');if(!el)return;
+  const op=['Todos',...PESSOAS];
+  el.innerHTML=`<div class="chips" style="margin:0">${op.map(p=>{const t=p==='Todos'?null:totalPessoaMes(mesAtual,p);
+    return `<button class="chip ${filtroPessoa===p?'on':''}" onclick="filtroPessoa='${p}';render()">${p==='Todos'?'Tudo':p}${t&&t.desp>0?' · '+brl(t.desp):''}</button>`;}).join('')}</div>`;
+}
+function cardDivisao(){
+  if(filtroPessoa!=='Todos')return '';
+  const linhas=PESSOAS.map(p=>{const t=totalPessoaMes(mesAtual,p);return {p,desp:t.desp,falta:t.aPagar};}).filter(x=>x.desp>0);
+  if(linhas.length<2)return '';
+  return `<div class="card" style="margin-bottom:14px"><div class="sec-tit" style="margin-bottom:6px"><h3>Quem paga o quê</h3></div><div class="linhas">${linhas.map(x=>`<div><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${COR_PESSOA[x.p]};margin-right:6px"></i>${x.p}</span><b>${brl(x.desp)}</b></div>`).join('')}</div><small style="color:var(--sub);font-size:12px">Toque em um nome lá em cima para ver só as contas dessa pessoa.</small></div>`;
 }
 
 /* ================= GRUPOS ================= */
