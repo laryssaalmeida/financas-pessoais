@@ -195,6 +195,7 @@
 <aside class="lateral">
   <div class="marca"><b>Minhas Finanças</b><small>LARISSA ALMEIDA</small></div>
   <button data-aba="inicio" class="on"><span>🏠</span>Início</button>
+  <button data-aba="adicionar"><span>➕</span>Adicionar</button>
   <button data-aba="entradas"><span>💰</span>Entradas</button>
   <button data-aba="contas"><span>🧾</span>Contas</button>
   <button data-aba="cartoes"><span>💳</span>Cartões</button>
@@ -228,6 +229,7 @@
 
 <nav id="nav">
   <button data-aba="inicio" class="on"><span class="ic">🏠</span>Início</button>
+  <button data-aba="adicionar"><span class="ic">➕</span>Adicionar</button>
   <button data-aba="entradas"><span class="ic">💰</span>Entradas</button>
   <button data-aba="contas"><span class="ic">🧾</span>Contas</button>
   <button data-aba="cartoes"><span class="ic">💳</span>Cartões</button>
@@ -358,7 +360,7 @@ function render(){
   renderTopo();renderPessoas();
   document.querySelectorAll('nav button, .lateral button[data-aba]').forEach(b=>b.classList.toggle('on',b.dataset.aba===aba));
   const t=document.getElementById('tela');
-  t.innerHTML = ({inicio:telaInicio,entradas:telaEntradas,contas:telaContas,cartoes:telaCartoes,gastos:telaGastos,metas:telaMetas})[aba]();
+  t.innerHTML = ({inicio:telaInicio,entradas:telaEntradas,contas:telaContas,cartoes:telaCartoes,gastos:telaGastos,metas:telaMetas,adicionar:telaAdicionar})[aba]();
 }
 
 function telaInicio(){
@@ -372,12 +374,6 @@ function telaInicio(){
   }
   if(temDados) h+=cardPessoasInicio();
   if(temDados) h+=alertaHTML();
-  h+=`<div class="sec"><div class="atalhos">
-    <button class="atalho" onclick="formEntrada()"><span class="bola">💰</span>Entrada</button>
-    <button class="atalho" onclick="formConta()"><span class="bola">🧾</span>Conta fixa</button>
-    <button class="atalho" onclick="formCompra()"><span class="bola">💳</span>Compra no cartão</button>
-    <button class="atalho" onclick="formGasto()"><span class="bola">🛒</span>Gasto</button>
-  </div></div>`;
 
   h+=`<div class="grid-inicio"><div>`;
   h+=`<div class="sec"><div class="card"><div class="sec-tit" style="margin:0"><h3>Contas do mês</h3><b>${pct}% pago</b></div>
@@ -760,6 +756,16 @@ function detalheCategoria(cat){
     ${itens.map(x=>`<div class="item"><div class="item-info"><b>${esc(x.n)}</b>${tagPessoa(x.x)}<small>${esc(x.info)}</small></div><div class="item-dir"><b>${brl(x.v)}</b></div></div>`).join('')}
     <div class="item" style="border-top:2px solid var(--linha)"><div class="item-info"><b>Total</b></div><div class="item-dir"><b>${brl(tot)}</b></div></div>
     <div class="modal-acoes"><button class="b-cancelar" onclick="fecharModal()">Fechar</button></div>`);
+}
+
+function telaAdicionar(){
+  const op=[['💰','Entrada','Dinheiro que entrou: cliente, Pix, salário','formEntrada()'],
+    ['🧾','Conta fixa','Aluguel, luz, água, internet, assinaturas','formConta()'],
+    ['💳','Compra no cartão','À vista ou parcelada, de qualquer cartão','formCompra()'],
+    ['🛒','Gasto do dia a dia','Mercado, farmácia, gasolina, lanche','formGasto()'],
+    ['🎯','Meta','Reserva, curso, viagem','formMeta()'],
+    ['🏦','Cartão novo','Cadastrar outro cartão de crédito','formCartao()']];
+  return `<div class="sec"><div class="sec-tit"><h3>O que você quer adicionar?</h3></div><div class="grade-metas">${op.map(([i,t,d,f])=>`<button class="card item" style="text-align:left;margin-bottom:10px;gap:14px;width:100%;display:flex" onclick="${f}"><span class="bola" style="width:46px;height:46px;font-size:20px">${i}</span><span class="item-info"><b>${t}</b><small>${d}</small></span><span style="color:var(--roxo);font-weight:700;font-size:20px">›</span></button>`).join('')}</div></div>`;
 }
 
 /* ================= GRUPOS ================= */
