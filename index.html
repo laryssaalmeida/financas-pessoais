@@ -303,7 +303,7 @@ function comprasDoMes(m,cartaoId){
   return D.compras.filter(c=>!cartaoId||c.cartaoId===cartaoId).map(c=>{
     const i=difMes(c.mesInicio,m); const p=Number(c.parcelas)||1;
     if(i<0||i>=p) return null;
-    return {...c,valorParcela:num(c.valor)/p,parcelaTxt:p>1?(i+1)+'/'+p:'à vista'};
+    return {...c,valorParcela:num(c.valor)/p,parcelaTxt:p>1?(i+1)+'/'+p:'à vista',falta:num(c.valor)/p*(p-i),fim:somaMes(c.mesInicio,p-1)};
   }).filter(Boolean);
 }
 function faturasDoMes(m){
@@ -477,7 +477,7 @@ function telaCartoes(){
       ${f.total>0?`<button class="btn-pagar ${f.pago?'feito':''}" onclick="marcar('fatura','${f.chave}')">${f.pago?'✓ Paga':'Paguei'}</button>`:''}</div>${limiteHTML(f)}</div>`;
     if(f.compras.length){h+=`<div class="card" style="margin:-4px 0 14px">`;
       f.compras.forEach(c=>{h+=`<div class="item" onclick="formCompra('${c.id}')"><div class="bola">${ICONES[c.categoria]||'🛍'}</div>
-        <div class="item-info"><b>${esc(c.desc)}</b><small>${c.parcelaTxt}${Number(c.parcelas)>1?' · total '+brl(num(c.valor)):''}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;});
+        <div class="item-info"><b>${esc(c.desc)}</b><small>${Number(c.parcelas)>1?`Parcela ${c.parcelaTxt} · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)}`:'À vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;});
       h+=`</div>`;}
     h+=`</div>`;
   });
@@ -568,23 +568,70 @@ function salvarCartao(cid){
 }
 function excluirCartao(cid){if(confirm('Excluir o cartão e todas as compras dele?')){D.cartoes=D.cartoes.filter(x=>x.id!==cid);D.compras=D.compras.filter(x=>x.cartaoId!==cid);salvar();fecharModal();render();}}
 
+let fc={};
 function formCompra(cid){
   if(!D.cartoes.length){toast('Cadastre um cartão primeiro');aba='cartoes';render();return formCartao();}
   const c=D.compras.find(x=>x.id===cid)||{parcelas:1,mesInicio:mesAtual,cartaoId:D.cartoes[0].id,categoria:'Compras'};
   const opsMes=[];for(let i=-6;i<=6;i++){const m=somaMes(mesAtual,i);opsMes.push([m,nomeMes(m)]);}
   if(!opsMes.find(o=>o[0]===c.mesInicio))opsMes.unshift([c.mesInicio,nomeMes(c.mesInicio)]);
+  const n=Number(c.parcelas)||1;
+  fc={parc:n,modo:'total',inicio:'nova'};
+  const rapidas=[1,2,3,4,5,6,10,12];
+  const outro=!rapidas.includes(n);
   abrirModal(`<h3>${cid?'Editar':'Nova'} compra no cartão</h3>
     ${sel('cartao','Cartão',D.cartoes.map(k=>[k.id,k.nome]),c.cartaoId)}
     ${campo('desc','O que comprou','text',c.desc,'placeholder="Ex.: Notebook"')}
-    ${campo('valor','Valor total (R$)','number',c.valor)}
-    ${campo('parcelas','Em quantas vezes','number',c.parcelas,'min="1" max="48"')}
-    ${sel('mesInicio','Primeira parcela cai na fatura de',opsMes,c.mesInicio)}
+    <div class="campo"><label>Parcelas</label><div class="chips" id="fcParc" style="flex-wrap:wrap;margin-bottom:6px">
+      ${rapidas.map(k=>`<button class="chip ${k===n?'on':''}" data-p="${k}" onclick="fcParc(${k})">${k===1?'À vista':k+'x'}</button>`).join('')}
+      <button class="chip ${outro?'on':''}" data-p="outro" onclick="fcParc('outro')">Outro</button></div>
+      <input id="f_parcOutro" type="number" min="2" max="48" inputmode="numeric" placeholder="Quantas vezes? Ex.: 18" value="${outro?n:''}" style="display:${outro?'block':'none'}" oninput="fcAtualiza()"></div>
+    <div class="campo"><label>O valor que vou digitar é</label><div class="chips" id="fcModo">
+      <button class="chip on" data-m="total" onclick="fcModo('total')">Valor total</button>
+      <button class="chip" data-m="parcela" onclick="fcModo('parcela')">Valor da parcela</button></div>
+      <input id="f_valor" type="number" step="0.01" inputmode="decimal" value="${esc(c.valor??'')}" oninput="fcAtualiza()"></div>
+    <div class="campo"><label>Essa compra</label><div class="chips" id="fcInicio">
+      <button class="chip on" data-i="nova" onclick="fcInicio('nova')">Começa agora</button>
+      <button class="chip" data-i="andamento" onclick="fcInicio('andamento')">Já está em andamento</button></div>
+      <div id="fcNova">${sel('mesInicio','Primeira parcela cai na fatura de',opsMes,c.mesInicio).replace('<select','<select onchange="fcAtualiza()"')}</div>
+      <div id="fcAnd" style="display:none"><div class="campo"><label>Na fatura de ${nomeMes(mesAtual)}, estou na parcela</label>
+        <input id="f_parcAtual" type="number" min="1" inputmode="numeric" placeholder="Ex.: 3" oninput="fcAtualiza()"><div class="dica" id="fcDeTotal"></div></div></div></div>
     ${sel('categoria','Categoria',CATEGORIAS,c.categoria)}
+    <div class="card" id="fcResumo" style="background:var(--lilas);box-shadow:none;margin-bottom:14px;font-size:14px"></div>
     ${acoes(`salvarCompra('${cid||''}')`,cid?`excluir('compras','${cid}')`:'')}`);
+  fcAtualiza();
+}
+function fcMarca(grupo,attr,val){document.querySelectorAll('#'+grupo+' .chip').forEach(b=>b.classList.toggle('on',String(b.dataset[attr])===String(val)));}
+function fcParc(k){
+  fcMarca('fcParc','p',k);
+  const o=document.getElementById('f_parcOutro');
+  if(k==='outro'){o.style.display='block';o.focus();fc.parc=Number(o.value)||0;}
+  else{o.style.display='none';fc.parc=k;}
+  fcAtualiza();
+}
+function fcModo(m){fc.modo=m;fcMarca('fcModo','m',m);fcAtualiza();}
+function fcInicio(i){fc.inicio=i;fcMarca('fcInicio','i',i);
+  document.getElementById('fcNova').style.display=i==='nova'?'block':'none';
+  document.getElementById('fcAnd').style.display=i==='andamento'?'block':'none';fcAtualiza();}
+function fcCalc(){
+  const outroOn=document.getElementById('f_parcOutro').style.display==='block';
+  const n=Math.max(1,Math.min(48,outroOn?(Number(v('parcOutro'))||1):fc.parc));
+  const val=num(v('valor'));
+  const total=fc.modo==='total'?val:val*n;
+  let ini=v('mesInicio')||mesAtual;
+  if(fc.inicio==='andamento'){const at=Math.max(1,Math.min(n,Number(v('parcAtual'))||1));ini=somaMes(mesAtual,-(at-1));}
+  return {n,total,parcela:total/n,ini,fim:somaMes(ini,n-1)};
+}
+function fcAtualiza(){
+  const r=fcCalc();const el=document.getElementById('fcResumo');if(!el)return;
+  const dt=document.getElementById('fcDeTotal');if(dt)dt.textContent=r.n>1?'de '+r.n+' parcelas':'';
+  if(!r.total){el.innerHTML='<span style="color:var(--sub)">Digite o valor para ver o resumo.</span>';return;}
+  el.innerHTML=r.n===1?`<b>À vista: ${brl(r.total)}</b><br><small style="color:var(--sub)">Cai na fatura de ${nomeMes(r.ini)}</small>`
+    :`<b>${r.n}x de ${brl(r.parcela)}</b> · total ${brl(r.total)}<br><small style="color:var(--sub)">Primeira parcela em ${nomeMes(r.ini)} · última em ${nomeMes(r.fim)}</small>`;
 }
 function salvarCompra(cid){
-  if(!v('desc')||!num(v('valor'))) return toast('Preencha descrição e valor');
-  const o={id:cid||id(),cartaoId:v('cartao'),desc:v('desc'),valor:num(v('valor')),parcelas:Math.max(1,Number(v('parcelas'))||1),mesInicio:v('mesInicio'),categoria:v('categoria')};
+  const r=fcCalc();
+  if(!v('desc')||!r.total) return toast('Preencha descrição e valor');
+  const o={id:cid||id(),cartaoId:v('cartao'),desc:v('desc'),valor:Math.round(r.total*100)/100,parcelas:r.n,mesInicio:r.ini,categoria:v('categoria')};
   D.compras=D.compras.filter(x=>x.id!==o.id).concat(o);salvar();fecharModal();render();if(!checarLimite(o.categoria))toast('Compra salva');
 }
 
