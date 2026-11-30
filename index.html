@@ -381,7 +381,7 @@ function detalheFatura(cid){
   const f=comFiltro('Todos',()=>faturasDoMes(mesAtual).find(x=>x.id===cid));if(!f)return;
   const bloco=(p,titulo)=>{const l=f.compras.filter(c=>pessoaDe(c)===p);if(!l.length)return '';const t=l.reduce((s,c)=>s+c.valorParcela,0);const cor=COR_PESSOA[p];
     return `<div style="display:flex;justify-content:space-between;background:${cor}14;color:${cor};border-radius:10px;padding:9px 12px;margin:12px 0 2px;font-weight:700"><span>${titulo}</span><span>${brl(t)}</span></div>`+
-      ordenarPorGrupo(l).map(c=>`<div class="item" style="padding:9px 0"><div class="item-info"><b>${esc(c.desc)}</b><small>${c.recorrente?'🔁 todo mês':Number(c.parcelas)>1?'parcela '+c.parcelaTxt:'à vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`).join('');};
+      juntarGrupos(l).map(c=>`<div class="item" style="padding:9px 0"><div class="item-info"><b>${esc(c.desc)}</b><small>${c.junto?c.junto+' compras juntas · termina em '+curtoMes(c.fim)+'/'+c.fim.slice(2,4):c.recorrente?'🔁 todo mês':Number(c.parcelas)>1?'parcela '+c.parcelaTxt:'à vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`).join('');};
   abrirModal(`<h3>💳 Fatura ${esc(f.nome)} · ${MESES[f.venc.getMonth()]}</h3><p style="color:var(--sub);font-size:13px;margin:-8px 0 6px">Vence ${fmtData(f.venc)} · total ${brl(f.total)}</p>
     ${bloco('Larissa','Minhas coisas')}${bloco('Mãe','Da mãe')}${bloco('Namorado','Do namorado')}
     <div class="modal-acoes" style="margin-top:14px"><button class="b-cancelar" onclick="fecharModal()">Fechar</button></div>`);
@@ -545,8 +545,8 @@ function telaCartoes(){
       <div class="cartao-rod"><span>Fatura de ${MESES[f.venc.getMonth()]} · vence ${fmtData(f.venc)}</span>
       ${f.total>0?`<button class="btn-pagar ${f.pago?'feito':''}" onclick="marcar('fatura','${f.chave}')">${f.pago?'✓ Paga':'Paguei'}</button>`:''}</div>${limiteHTML(f)}${f.total>0&&filtroPessoa==='Todos'?`<button onclick="detalheFatura('${f.id}')" style="position:relative;z-index:1;margin-top:12px;width:100%;background:rgba(255,255,255,.2);color:#fff;padding:9px;border-radius:12px;font-weight:600;font-size:13px">Minha parte: ${brl(f.compras.filter(c=>pessoaDe(c)==='Larissa').reduce((s,c)=>s+c.valorParcela,0))} · ver resumo ›</button>`:''}</div>`;
     if(f.compras.length){h+=`<div class="card" style="margin:-4px 0 14px">`;
-      ordenarPorGrupo(f.compras).forEach(c=>{const cg=c.grupo?corGrupo(c.grupo):'';h+=`<div class="item" onclick="formCompra('${c.id}')" style="${cg?`border-left:4px solid ${cg};padding-left:10px;background:${cg}12`:''}"><div class="bola">${ICONES[c.categoria]||'🛍'}</div>
-        <div class="item-info"><b>${esc(c.desc)}</b>${tagPessoa(c)}${c.grupo&&!['Mãe','Namorado'].includes(c.grupo)?`<span class="tipo-ent" style="background:${cg}22;color:${cg};margin:0 0 3px;display:inline-block">${esc(c.grupo)}</span><br>`:''}<small>${c.recorrente?'🔁 Assinatura · cobra todo mês':Number(c.parcelas)>1?`Parcela ${c.parcelaTxt} · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)}`:'À vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;});
+      juntarGrupos(f.compras).forEach(c=>{const cg=c.grupo?corGrupo(c.grupo):'';h+=`<div class="item" onclick="${c.junto?`detalheGrupo('${esc(c.grupo)}')`:`formCompra('${c.id}')`}" style="${cg?`border-left:4px solid ${cg};padding-left:10px;background:${cg}12`:''}"><div class="bola">${ICONES[c.categoria]||'🛍'}</div>
+        <div class="item-info"><b>${esc(c.desc)}</b>${tagPessoa(c)}${c.grupo&&!c.junto&&!['Mãe','Namorado'].includes(c.grupo)?`<span class="tipo-ent" style="background:${cg}22;color:${cg};margin:0 0 3px;display:inline-block">${esc(c.grupo)}</span><br>`:''}<small>${c.junto?`${c.junto} compras juntas · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)} · toque para ver`:c.recorrente?'🔁 Assinatura · cobra todo mês':Number(c.parcelas)>1?`Parcela ${c.parcelaTxt} · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)}`:'À vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;});
       h+=`</div>`;}
     h+=`</div>`;
   });
@@ -846,6 +846,14 @@ function telaAdicionar(){
 /* ================= GRUPOS ================= */
 const CORES_GRUPO=['#1E6B3E','#7C3AED','#D97706','#0E7490','#BE185D','#4A3028','#2563EB','#65A30D'];
 function corGrupo(g){const gs=[...new Set(D.compras.map(x=>x.grupo).filter(Boolean))];return CORES_GRUPO[Math.max(0,gs.indexOf(g))%CORES_GRUPO.length];}
+function juntarGrupos(l){const out=[],vis={},jg=D.gruposJuntos||[];
+  ordenarPorGrupo(l).forEach(c=>{if(c.grupo&&jg.includes(c.grupo)){if(vis[c.grupo])return;vis[c.grupo]=1;const g=l.filter(x=>x.grupo===c.grupo);
+    if(g.length===1){out.push(c);return;}
+    out.push({...c,id:'grp',desc:c.grupo,valorParcela:g.reduce((s,x)=>s+x.valorParcela,0),falta:g.reduce((s,x)=>s+x.falta,0),fim:g.map(x=>x.fim).sort().pop(),junto:g.length,recorrente:false,parcelas:2});}else out.push(c);});return out;}
+function detalheGrupo(gr){const g=comprasDoMes(mesAtual).filter(c=>c.grupo===gr);
+  abrirModal(`<h3>${esc(gr)}</h3><p style="color:var(--sub);font-size:13px;margin:-8px 0 8px">${g.length} compras juntas · ${nomeMes(mesAtual)} · ${brl(g.reduce((s,c)=>s+c.valorParcela,0))}</p>
+   ${g.map(c=>`<div class="item" onclick="formCompra('${c.id}')" style="cursor:pointer"><div class="item-info"><b>${esc(c.desc)}</b><small>Parcela ${c.parcelaTxt} · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`).join('')}
+   <div class="modal-acoes"><button class="b-cancelar" onclick="fecharModal()">Fechar</button></div>`);}
 function ordenarPorGrupo(l){const ordem=[];l.forEach(c=>{const k=c.grupo||('_'+c.id);if(!ordem.includes(k))ordem.push(k);});return [...l].sort((a,b)=>ordem.indexOf(a.grupo||('_'+a.id))-ordem.indexOf(b.grupo||('_'+b.id)));}
 
 /* ================= AVISOS ================= */
