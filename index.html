@@ -151,6 +151,22 @@
   .previsao small,.previsao .linhas div{color:rgba(255,255,255,.88)!important}
   .previsao .linhas div b.verde{color:#B5F5CC!important}.previsao .linhas div b.verm{color:#FECACA!important}
   .topo.compacto{padding-bottom:22px}
+.prev-tech{position:relative;overflow:hidden;border-radius:22px;padding:20px;color:#fff;background:linear-gradient(145deg,#0B2A17 0%,#14532D 55%,#1E6B3E 100%);box-shadow:0 12px 30px rgba(6,27,15,.25)}
+  .prev-glow{position:absolute;width:260px;height:260px;right:-80px;top:-110px;border-radius:50%;background:radial-gradient(circle,rgba(124,197,154,.45),transparent 70%);pointer-events:none}
+  .prev-top{display:flex;justify-content:space-between;align-items:center;position:relative}
+  .prev-chip{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:1.2px;padding:6px 12px;border-radius:20px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+  .prev-chip i{width:7px;height:7px;border-radius:50%;background:#7CC59A;box-shadow:0 0 0 4px rgba(124,197,154,.25);animation:pulsa 2s infinite}
+  @keyframes pulsa{50%{box-shadow:0 0 0 7px rgba(124,197,154,0)}}
+  .prev-mes{font-family:"Montserrat",sans-serif;font-weight:700;font-size:15px;text-transform:capitalize;opacity:.95}
+  .prev-label{margin-top:18px;font-size:13px;opacity:.75;position:relative}
+  .prev-valor{font-family:"Montserrat",sans-serif;font-weight:700;font-size:36px;letter-spacing:-.5px;position:relative;margin:2px 0 6px}
+  .prev-dif{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;position:relative}
+  .prev-dif.desce{background:rgba(124,197,154,.2);color:#B5F5CC}.prev-dif.sobe{background:rgba(254,202,202,.18);color:#FECACA}
+  .prev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px;position:relative}
+  .prev-tile{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .prev-tile small{font-size:11.5px;opacity:.75;line-height:1.3}
+  .prev-tile b{font-family:"Montserrat",sans-serif;font-size:16px}
+  .prev-ic{font-size:15px;opacity:.9}
   .lateral{display:none}
   .grid-inicio,.grade-cartoes{display:block}
 
@@ -823,7 +839,7 @@ function cardPessoasInicio(){
 function detalheCategoria(cat){
   const itens=[];
   contasDoMes(mesAtual).filter(c=>(c.categoria||'Outros')===cat).forEach(c=>itens.push({n:c.nome,v:c.valorMes,info:'Conta fixa · vence '+fmtData(c.venc),x:c}));
-  comprasDoMes(mesAtual).filter(c=>(c.categoria||'Compras')===cat).forEach(c=>{const k=D.cartoes.find(z=>z.id===c.cartaoId);itens.push({n:c.desc,v:c.valorParcela,info:(k?k.nome:'Cartão')+' · '+(Number(c.parcelas)>1?'parcela '+c.parcelaTxt:'à vista'),x:c});});
+  comprasDoMes(mesAtual).filter(c=>(c.categoria||'Compras')===cat).forEach(c=>{const k=D.cartoes.find(z=>z.id===c.cartaoId);itens.push({n:c.desc,v:c.valorParcela,info:(k?k.nome:'Cartão')+' · '+(c.recorrente?'🔁 todo mês':Number(c.parcelas)>1?'parcela '+c.parcelaTxt:'à vista'),x:c});});
   gastosDoMes(mesAtual).filter(g=>(g.categoria||'Outros')===cat).forEach(g=>itens.push({n:g.desc,v:num(g.valor),info:'Gasto · '+fmtISO(g.data),x:g}));
   itens.sort((a,b)=>b.v-a.v);
   const tot=itens.reduce((s,x)=>s+x.v,0);
@@ -875,13 +891,19 @@ function cardPrevisao(){
   const outros=['Mãe','Namorado'].map(p=>[p,totalPessoaMes(prox,p).desp]).filter(x=>x[1]>0);
   const ult=[1,2,3].map(i=>totalPessoaMes(somaMes(mesAtual,-i+1),'Larissa').ent).filter(v=>v>0);
   const media=ult.length?ult.reduce((a,b)=>a+b,0)/ult.length:0;
-  return `<div class="sec"><div class="card previsao" style="background:#1E6B3E;color:#fff;border:3px dashed #9AD1AE;box-shadow:0 6px 18px rgba(30,107,62,.2)">
-    <span style="display:inline-block;background:#fff;color:#1E6B3E;font-size:13px;font-weight:700;padding:6px 14px;border-radius:20px;margin-bottom:10px;letter-spacing:.5px">📅 FUTURO · AINDA NÃO É AGORA</span>
-    <div class="sec-tit" style="margin:0"><h3 style="font-size:19px;color:var(--roxo)">Previsão de ${MESES[Number(prox.split('-')[1])-1]}</h3></div>
-    <small style="color:var(--sub)">Minha parte já comprometida</small>
-    <div class="prev-grande" style="font-size:30px;color:var(--roxo)">${brl(comp)}</div>
-    <div class="linhas"><div>Contas fixas e assinaturas<b>${brl(tp.tContas)}</b></div><div>Meu cartão (parcelas e assinaturas)<b>${brl(tp.tFat)}</b></div>${outros.map(([p,v])=>`<div>${p==='Mãe'?'Da mãe (ela te passa)':'Do namorado (ele te passa)'}<b>${brl(v)}</b></div>`).join('')}${outros.length?`<div style="border-top:1px solid rgba(255,255,255,.3);margin-top:4px;padding-top:8px">Total que vai sair, contando a parte deles<b>${brl(comp+outros.reduce((x,o)=>x+o[1],0))}</b></div>`:''}
-    ${media?`<div>Média do que entrou (últimos meses)<b>${brl(media)}</b></div><div>Sobraria, se entrar a média<b class="${media-comp>=0?'verde':'verm'}">${brl(media-comp)}</b></div>`:''}</div></div></div>`;
+  const atual=totalPessoaMes(mesAtual,'Larissa').desp, dif=comp-atual;
+  const tiles=[['🏠','Contas fixas e assinaturas',tp.tContas],['💳','Meu cartão',tp.tFat],
+    ...outros.map(([p,v])=>[p==='Mãe'?'👩':'🧑',p==='Mãe'?'Da mãe (ela te passa)':'Do namorado (ele te passa)',v])];
+  if(outros.length) tiles.push(['Σ','Total que vai sair',comp+outros.reduce((x,o)=>x+o[1],0)]);
+  if(media) tiles.push(['📈','Sobraria, se entrar a média',media-comp]);
+  return `<div class="sec"><div class="prev-tech">
+    <div class="prev-glow"></div>
+    <div class="prev-top"><span class="prev-chip"><i></i>PREVISÃO · FUTURO</span><span class="prev-mes">${nomeMes(prox)}</span></div>
+    <div class="prev-label">Minha parte já comprometida</div>
+    <div class="prev-valor">${brl(comp)}</div>
+    ${atual>0?`<div class="prev-dif ${dif<=0?'desce':'sobe'}">${dif<=0?'▼':'▲'} ${brl(Math.abs(dif))} ${dif<=0?'a menos':'a mais'} que ${MESES[Number(mesAtual.split('-')[1])-1]}</div>`:''}
+    <div class="prev-grid">${tiles.map(([i,t,v])=>`<div class="prev-tile"><span class="prev-ic">${i}</span><small>${t}</small><b>${brl(v)}</b></div>`).join('')}</div>
+  </div></div>`;
 }
 
 /* ================= LIMITES ================= */
