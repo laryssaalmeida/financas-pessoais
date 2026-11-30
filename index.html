@@ -408,7 +408,7 @@ function telaInicio(){
   const cats=porCategoria(mesAtual);
   h+=`<div class="sec"><div class="sec-tit"><h3>Para onde foi o dinheiro</h3></div><div class="card">`;
   if(!cats.length) h+=`<div class="vazio">Os gastos por categoria aparecem aqui.</div>`;
-  else h+=`<div class="donut-wrap">${donut(cats)}<div class="legenda">${cats.slice(0,7).map(([c,v],i)=>`<div><i style="background:${CORES_CAT[i%CORES_CAT.length]}"></i><span>${c}</span><b>${brl(v)}</b></div>`).join('')}</div></div>`;
+  else h+=`<div class="donut-wrap">${donut(cats)}<div class="legenda">${cats.map(([c,v],i)=>`<div onclick="detalheCategoria('${c}')" style="cursor:pointer;padding:3px 0"><i style="background:${CORES_CAT[i%CORES_CAT.length]}"></i><span>${c}</span><b>${brl(v)}</b><span style="flex:0;color:var(--roxo);font-weight:700">›</span></div>`).join('')}<small style="color:var(--sub);font-size:11px">Toque numa categoria para ver o que tem nela.</small></div></div>`;
   h+=`</div></div>`;
 
   // histórico
@@ -747,6 +747,19 @@ function cardPessoasInicio(){
     <div style="display:flex;height:14px;border-radius:10px;overflow:hidden;background:var(--lilas);margin-bottom:14px">${barra}</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${cards}</div>
     <small style="display:block;color:var(--sub);font-size:12px;margin-top:10px">Toque em um nome para ver só as contas dessa pessoa.</small></div></div>`;
+}
+
+function detalheCategoria(cat){
+  const itens=[];
+  contasDoMes(mesAtual).filter(c=>(c.categoria||'Outros')===cat).forEach(c=>itens.push({n:c.nome,v:c.valorMes,info:'Conta fixa · vence '+fmtData(c.venc),x:c}));
+  comprasDoMes(mesAtual).filter(c=>(c.categoria||'Compras')===cat).forEach(c=>{const k=D.cartoes.find(z=>z.id===c.cartaoId);itens.push({n:c.desc,v:c.valorParcela,info:(k?k.nome:'Cartão')+' · '+(Number(c.parcelas)>1?'parcela '+c.parcelaTxt:'à vista'),x:c});});
+  gastosDoMes(mesAtual).filter(g=>(g.categoria||'Outros')===cat).forEach(g=>itens.push({n:g.desc,v:num(g.valor),info:'Gasto · '+fmtISO(g.data),x:g}));
+  itens.sort((a,b)=>b.v-a.v);
+  const tot=itens.reduce((s,x)=>s+x.v,0);
+  abrirModal(`<h3>${ICONES[cat]||''} ${esc(cat)}</h3><p style="color:var(--sub);font-size:13px;margin:-8px 0 10px">${nomeMes(mesAtual)} · ${itens.length} ${itens.length===1?'item':'itens'}</p>
+    ${itens.map(x=>`<div class="item"><div class="item-info"><b>${esc(x.n)}</b>${tagPessoa(x.x)}<small>${esc(x.info)}</small></div><div class="item-dir"><b>${brl(x.v)}</b></div></div>`).join('')}
+    <div class="item" style="border-top:2px solid var(--linha)"><div class="item-info"><b>Total</b></div><div class="item-dir"><b>${brl(tot)}</b></div></div>
+    <div class="modal-acoes"><button class="b-cancelar" onclick="fecharModal()">Fechar</button></div>`);
 }
 
 /* ================= GRUPOS ================= */
