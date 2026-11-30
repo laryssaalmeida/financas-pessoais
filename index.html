@@ -476,8 +476,8 @@ function telaCartoes(){
       <div class="cartao-rod"><span>Fatura de ${MESES[f.venc.getMonth()]} · vence ${fmtData(f.venc)}</span>
       ${f.total>0?`<button class="btn-pagar ${f.pago?'feito':''}" onclick="marcar('fatura','${f.chave}')">${f.pago?'✓ Paga':'Paguei'}</button>`:''}</div>${limiteHTML(f)}</div>`;
     if(f.compras.length){h+=`<div class="card" style="margin:-4px 0 14px">`;
-      f.compras.forEach(c=>{h+=`<div class="item" onclick="formCompra('${c.id}')"><div class="bola">${ICONES[c.categoria]||'🛍'}</div>
-        <div class="item-info"><b>${esc(c.desc)}</b><small>${Number(c.parcelas)>1?`Parcela ${c.parcelaTxt} · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)}`:'À vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;});
+      ordenarPorGrupo(f.compras).forEach(c=>{const cg=c.grupo?corGrupo(c.grupo):'';h+=`<div class="item" onclick="formCompra('${c.id}')" style="${cg?`border-left:4px solid ${cg};padding-left:10px;background:${cg}12`:''}"><div class="bola">${ICONES[c.categoria]||'🛍'}</div>
+        <div class="item-info"><b>${esc(c.desc)}</b>${c.grupo?`<span class="tipo-ent" style="background:${cg}22;color:${cg};margin:0 0 3px;display:inline-block">${esc(c.grupo)}</span><br>`:''}<small>${Number(c.parcelas)>1?`Parcela ${c.parcelaTxt} · falta ${brl(c.falta)} · termina em ${curtoMes(c.fim)}/${c.fim.slice(2,4)}`:'À vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;});
       h+=`</div>`;}
     h+=`</div>`;
   });
@@ -596,6 +596,7 @@ function formCompra(cid){
       <div id="fcAnd" style="display:none"><div class="campo"><label>Na fatura de ${nomeMes(mesAtual)}, estou na parcela</label>
         <input id="f_parcAtual" type="number" min="1" inputmode="numeric" placeholder="Ex.: 3" oninput="fcAtualiza()"><div class="dica" id="fcDeTotal"></div></div></div></div>
     ${sel('categoria','Categoria',CATEGORIAS,c.categoria)}
+    <div class="campo"><label>Grupo (opcional)</label><input id="f_grupo" list="listaGrupos" value="${esc(c.grupo||'')}" placeholder="Ex.: Mentoria Rejane"><datalist id="listaGrupos">${[...new Set(D.compras.map(x=>x.grupo).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist><div class="dica">Compras do mesmo grupo ficam juntas e com a mesma cor.</div></div>
     <div class="card" id="fcResumo" style="background:var(--lilas);box-shadow:none;margin-bottom:14px;font-size:14px"></div>
     ${acoes(`salvarCompra('${cid||''}')`,cid?`excluir('compras','${cid}')`:'')}`);
   fcAtualiza();
@@ -631,7 +632,7 @@ function fcAtualiza(){
 function salvarCompra(cid){
   const r=fcCalc();
   if(!v('desc')||!r.total) return toast('Preencha descrição e valor');
-  const o={id:cid||id(),cartaoId:v('cartao'),desc:v('desc'),valor:Math.round(r.total*100)/100,parcelas:r.n,mesInicio:r.ini,categoria:v('categoria')};
+  const o={id:cid||id(),cartaoId:v('cartao'),desc:v('desc'),valor:Math.round(r.total*100)/100,parcelas:r.n,mesInicio:r.ini,categoria:v('categoria'),grupo:v('grupo')};
   D.compras=D.compras.filter(x=>x.id!==o.id).concat(o);salvar();fecharModal();render();if(!checarLimite(o.categoria))toast('Compra salva');
 }
 
@@ -702,6 +703,11 @@ function carregarExemplo(){
   D.limites={'Alimentação':400,'Transporte':140,'Lazer':150};
   salvar();render();toast('Dados de exemplo carregados');
 }
+
+/* ================= GRUPOS ================= */
+const CORES_GRUPO=['#1E6B3E','#7C3AED','#D97706','#0E7490','#BE185D','#4A3028','#2563EB','#65A30D'];
+function corGrupo(g){const gs=[...new Set(D.compras.map(x=>x.grupo).filter(Boolean))];return CORES_GRUPO[Math.max(0,gs.indexOf(g))%CORES_GRUPO.length];}
+function ordenarPorGrupo(l){const ordem=[];l.forEach(c=>{const k=c.grupo||('_'+c.id);if(!ordem.includes(k))ordem.push(k);});return [...l].sort((a,b)=>ordem.indexOf(a.grupo||('_'+a.id))-ordem.indexOf(b.grupo||('_'+b.id)));}
 
 /* ================= AVISOS ================= */
 function alertaHTML(){
