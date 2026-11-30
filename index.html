@@ -385,7 +385,6 @@ function telaInicio(){
       <div>Dia a dia<br><b style="color:var(--txt);font-size:14px">${brl(t.tGas)}</b></div>
     </div></div></div>`;
 
-  h+=cardPrevisao();
   // próximos vencimentos
   const pend=[...contasDoMes(mesAtual).filter(c=>!c.pago).map(c=>({tipo:'conta',id:c.id,nome:c.nome,valor:c.valorMes,venc:c.venc,ic:ICONES[c.categoria]||'🧾',chave:c.chave})),
               ...faturasDoMes(mesAtual).filter(f=>!f.pago&&f.total>0).map(f=>({tipo:'fatura',id:f.id,nome:'Fatura '+f.nome,valor:f.total,venc:f.venc,ic:'💳',chave:f.chave}))]
@@ -398,6 +397,7 @@ function telaInicio(){
     <button class="btn-pagar" onclick="marcar('${p.tipo}','${p.chave}')">Paguei</button></div>`;});
   h+=`</div></div>`;
 
+  h+=cardPrevisao();
   h+=`</div><div>`;
   h+=cardLimites();
   // categorias
@@ -791,11 +791,11 @@ function cardPrevisao(){
   const comp=tp.tContas+tp.tFat;
   const ult=[1,2,3].map(i=>totais(somaMes(mesAtual,-i+1)).ent).filter(v=>v>0);
   const media=ult.length?ult.reduce((a,b)=>a+b,0)/ult.length:0;
-  return `<div class="sec"><div class="card" style="background:var(--lilas);border:2px dashed #7CC59A;box-shadow:none">
-    <span style="display:inline-block;background:#1E6B3E;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-bottom:8px">📅 FUTURO · AINDA NÃO É AGORA</span>
-    <div class="sec-tit" style="margin:0"><h3>Previsão de ${MESES[Number(prox.split('-')[1])-1]}</h3></div>
+  return `<div class="sec"><div class="card" style="background:var(--lilas);border:3px dashed #3FA36B;box-shadow:0 6px 18px rgba(30,107,62,.15)">
+    <span style="display:inline-block;background:#1E6B3E;color:#fff;font-size:13px;font-weight:700;padding:6px 14px;border-radius:20px;margin-bottom:10px;letter-spacing:.5px">📅 FUTURO · AINDA NÃO É AGORA</span>
+    <div class="sec-tit" style="margin:0"><h3 style="font-size:19px;color:var(--roxo)">Previsão de ${MESES[Number(prox.split('-')[1])-1]}</h3></div>
     <small style="color:var(--sub)">Já comprometido</small>
-    <div class="prev-grande">${brl(comp)}</div>
+    <div class="prev-grande" style="font-size:30px;color:var(--roxo)">${brl(comp)}</div>
     <div class="linhas"><div>Contas fixas e assinaturas<b>${brl(tp.tContas)}</b></div><div>Parcelas do cartão<b>${brl(tp.tFat)}</b></div>
     ${media?`<div>Média do que entrou (últimos meses)<b>${brl(media)}</b></div><div>Sobraria, se entrar a média<b class="${media-comp>=0?'verde':'verm'}">${brl(media-comp)}</b></div>`:''}</div></div></div>`;
 }
