@@ -411,9 +411,15 @@ function abrirResumo(t){
 }
 function detalheFatura(cid){
   const f=comFiltro('Todos',()=>faturasDoMes(mesAtual).find(x=>x.id===cid));if(!f)return;
-  const bloco=(p,titulo)=>{const l=f.compras.filter(c=>pessoaDe(c)===p);if(!l.length)return '';const t=l.reduce((s,c)=>s+c.valorParcela,0);const cor=COR_PESSOA[p];
-    return `<div style="display:flex;justify-content:space-between;background:${cor}14;color:${cor};border-radius:10px;padding:9px 12px;margin:12px 0 2px;font-weight:700"><span>${titulo}</span><span>${brl(t)}</span></div>`+
-      juntarGrupos(l).map(c=>`<div class="item" style="padding:9px 0"><div class="item-info"><b>${esc(c.desc)}</b><small>${c.junto?c.junto+' compras juntas · termina em '+curtoMes(c.fim)+'/'+c.fim.slice(2,4):c.recorrente?'🔁 todo mês':Number(c.parcelas)>1?'parcela '+c.parcelaTxt:'à vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`).join('');};
+  const linha=c=>`<div class="item" style="padding:9px 0"><div class="item-info"><b>${esc(c.desc)}</b><small>${c.junto?c.junto+' compras juntas · termina em '+curtoMes(c.fim)+'/'+c.fim.slice(2,4):c.recorrente?'🔁 todo mês':Number(c.parcelas)>1?'parcela '+c.parcelaTxt:'à vista'}</small></div><div class="item-dir"><b>${brl(c.valorParcela)}</b></div></div>`;
+  const cab=(cor,t,v)=>`<div style="display:flex;justify-content:space-between;background:${cor}14;color:${cor};border-radius:10px;padding:9px 12px;margin:12px 0 2px;font-weight:700"><span>${t}</span><span>${brl(v)}</span></div>`;
+  const soma=l=>l.reduce((s,c)=>s+c.valorParcela,0);
+  const bloco=(p,titulo)=>{const l=f.compras.filter(c=>pessoaDe(c)===p);if(!l.length)return '';const cor=COR_PESSOA[p];
+    const sep=p==='Larissa'?l.filter(c=>c.aparte):[], resto=l.filter(c=>!sep.includes(c));
+    let h=cab(cor,sep.length?titulo+' (sem '+sep.map(c=>c.desc.split(' (')[0]).join(', ')+')':titulo,soma(resto))+juntarGrupos(resto).map(linha).join('');
+    if(sep.length){h+=cab('#64748B','À parte',soma(sep))+sep.map(linha).join('')+
+      `<div style="display:flex;justify-content:space-between;border-top:2px solid var(--linha);margin-top:4px;padding:10px 2px;font-weight:700"><span>Total das minhas coisas, com ${esc(sep.map(c=>c.desc.split(' (')[0]).join(', '))}</span><span style="color:${cor}">${brl(soma(l))}</span></div>`;}
+    return h;};
   const st=status(f.pago,f.venc);
   abrirModal(`<h3>💳 Fatura ${esc(f.nome)} · ${MESES[f.venc.getMonth()]}</h3>
     <div style="display:flex;align-items:center;gap:10px;margin:-6px 0 8px;flex-wrap:wrap"><small style="color:var(--sub);font-size:13px">Vence ${fmtData(f.venc)} · total da fatura ${brl(f.total)}</small><span class="pill ${st.cls}">${st.txt}</span>
@@ -701,6 +707,7 @@ function formCompra(cid){
       <div id="fcNova">${sel('mesInicio','Primeira parcela cai na fatura de',opsMes,c.mesInicio).replace('<select','<select onchange="fcAtualiza()"')}</div>
       <div id="fcAnd" style="display:none"><div class="campo"><label>Na fatura de ${nomeMes(mesAtual)}, estou na parcela</label>
         <input id="f_parcAtual" type="number" min="1" inputmode="numeric" placeholder="Ex.: 3" oninput="fcAtualiza()"><div class="dica" id="fcDeTotal"></div></div></div></div>
+    <label style="display:flex;gap:10px;align-items:center;margin:0 0 10px;font-weight:600;font-size:14px"><input type="checkbox" id="f_aparte" ${c.aparte?'checked':''} style="width:20px;height:20px"> Mostrar à parte no resumo da fatura</label>
     <label style="display:flex;gap:10px;align-items:center;margin:0 0 14px;font-weight:600;font-size:14px"><input type="checkbox" id="f_rec" ${c.recorrente?'checked':''} style="width:20px;height:20px" onchange="fcAtualiza()"> 🔁 É assinatura (cobra todo mês)</label>
     ${sel('categoria','Categoria',CATEGORIAS,c.categoria)}
     ${sel('pessoa','De quem é',PESSOAS,c.pessoa||(filtroPessoa!=='Todos'?filtroPessoa:'Larissa'))}
@@ -742,7 +749,7 @@ function salvarCompra(cid){
   const r=fcCalc();
   if(!v('desc')||!r.total) return toast('Preencha descrição e valor');
   const rec=document.getElementById('f_rec').checked;
-  const o={id:cid||id(),cartaoId:v('cartao'),desc:v('desc'),valor:rec?Math.round(r.parcela*100)/100:Math.round(r.total*100)/100,parcelas:rec?1:r.n,recorrente:rec,mesInicio:r.ini,categoria:v('categoria'),grupo:v('grupo'),pessoa:v('pessoa')};
+  const o={id:cid||id(),cartaoId:v('cartao'),desc:v('desc'),valor:rec?Math.round(r.parcela*100)/100:Math.round(r.total*100)/100,parcelas:rec?1:r.n,recorrente:rec,mesInicio:r.ini,categoria:v('categoria'),grupo:v('grupo'),pessoa:v('pessoa'),aparte:document.getElementById('f_aparte').checked};
   D.compras=D.compras.filter(x=>x.id!==o.id).concat(o);salvar();fecharModal();render();if(!checarLimite(o.categoria))toast('Compra salva');
 }
 
