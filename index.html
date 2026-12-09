@@ -425,9 +425,22 @@ function telaInicio(){
     <small style="color:var(--sub)">Só a minha parte, sem o que é da mãe e do namorado</small>
     <div class="barra" style="height:12px;margin:16px 0 8px"><i style="width:${pct}%"></i></div>
     <div class="barra-legenda" style="font-size:14px"><span>✓ Já paguei <b style="color:var(--verde)">${brl(eu.pago)}</b></span><span>Falta <b style="color:var(--txt)">${brl(eu.aPagar)}</b></span></div>
-    ${(()=>{const bol=comFiltro('Larissa',()=>contasDoMes(m).filter(c=>c.forma==='Boleto').reduce((s,c)=>s+c.valorMes,0));
-      const cols=[['Contas fixas',eu.tContas-bol],['Boletos',bol],['Meu cartão',eu.tFat]];if(eu.tGas>0)cols.push(['Dia a dia',eu.tGas]);
-      return `<div style="display:grid;grid-template-columns:repeat(${cols.length},1fr);gap:8px;margin-top:16px;font-size:12px;color:var(--sub);border-top:1px solid var(--linha);padding-top:14px">${cols.map(([t,v])=>`<div>${t}<br><b style="color:var(--txt);font-size:14px">${brl(v)}</b></div>`).join('')}</div>`;})()}</div></div>`;
+    ${(()=>{const cs=comFiltro('Larissa',()=>contasDoMes(m));const bolL=cs.filter(c=>c.forma==='Boleto'),fixL=cs.filter(c=>c.forma!=='Boleto');
+      const fat=comFiltro('Todos',()=>faturasDoMes(m)).filter(f=>f.total>0);
+      const sum=l=>l.reduce((x,c)=>x+c.valorMes,0);
+      const linhas=[];
+      if(fixL.length) linhas.push(['🏠','Contas fixas',fixL.map(c=>c.nome).join(', '),sum(fixL),fixL.every(c=>c.pago)]);
+      if(bolL.length) linhas.push(['🧾','Boletos',bolL.map(c=>c.nome).join(', '),sum(bolL),bolL.every(c=>c.pago)]);
+      fat.forEach(f=>{const meu=f.compras.filter(c=>pessoaDe(c)==='Larissa').reduce((x,c)=>x+c.valorParcela,0);linhas.push(['💳','Cartão '+f.nome+' (minha parte)',Math.abs(f.total-meu)>0.01?'A fatura vem '+brl(f.total)+' porque inclui a parte da mãe':'Fatura completa',meu,f.pago]);});
+      if(eu.tGas>0) linhas.push(['🛒','Dia a dia','Gastos já feitos no Pix, débito ou dinheiro',eu.tGas,true]);
+      return `<div style="text-align:left;margin-top:18px;border-top:1px solid var(--linha);padding-top:6px">
+        <div style="font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.5px;margin:8px 0 2px">RESUMO DO QUE EU PAGO</div>
+        ${linhas.map(([i,t,d,v,ok])=>`<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--linha)">
+          <span class="bola" style="width:36px;height:36px;background:var(--lilas);font-size:16px">${i}</span>
+          <div style="flex:1;min-width:0"><b style="font-size:14px">${t}</b><small style="display:block;color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d)}</small></div>
+          <div style="text-align:right"><b style="font-size:15px;${ok?'color:var(--verde)':''}">${brl(v)}</b>${ok?'<small style="display:block;color:var(--verde);font-size:11px">✓ pago</small>':''}</div></div>`).join('')}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0 2px"><b style="font-size:15px">Total da minha parte</b><b style="font-family:Montserrat,sans-serif;font-size:20px;color:var(--roxo)">${brl(eu.desp)}</b></div>
+      </div>`;})()}</div></div>`;
   // 2. a receber
   const rec=['Mãe','Namorado'].map(p=>({p,v:totalPessoaMes(m,p).desp,ok:!!(D.recebidos||{})[p+'|'+m]})).filter(x=>x.v>0);
   if(rec.length){const falta=rec.filter(x=>!x.ok).reduce((s,x)=>s+x.v,0);
