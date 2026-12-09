@@ -320,12 +320,19 @@ function contasDoMes(m){
     return true;
   }).map(c=>{
     const k=c.id+'|'+m;
-    const valor = D.valoresMes[k]!==undefined ? D.valoresMes[k] : num(c.valor);
+    const confirmado = D.valoresMes[k]!==undefined;
+    const valor = confirmado ? D.valoresMes[k] : (c.variavel ? mediaConta(c,m) : num(c.valor));
     const venc = dataVenc(m,c.dia);
     const pago = !!D.pagos[k];
-    return {...c,valorMes:valor,venc,pago,chave:k};
+    return {...c,valorMes:valor,venc,pago,chave:k,estimado:!!c.variavel&&!confirmado};
   }).sort((a,b)=>a.venc-b.venc);
 }
+function mediaConta(c,m){const v=[];for(let i=1;i<=6&&v.length<3;i++){const x=D.valoresMes[c.id+'|'+somaMes(m,-i)];if(x!==undefined)v.push(num(x));}return v.length?v.reduce((a,b)=>a+b,0)/v.length:num(c.valor);}
+function editarValorMes(cid,chave){const c=D.contas.find(x=>x.id===cid);const atual=D.valoresMes[chave];
+  abrirModal(`<h3>${esc(c.nome)} · ${nomeMes(mesAtual)}</h3>
+    <div class="campo"><label>Valor que chegou na conta (R$)</label><input id="vm_${cid}" type="number" step="0.01" inputmode="decimal" value="${atual!==undefined?atual:''}" placeholder="${mediaConta(c,mesAtual).toFixed(2)}" onkeydown="if(event.key==='Enter')salvarValorMes('${cid}','${chave}')"><div class="dica">Enquanto não preencher, o sistema usa a média dos últimos meses.</div></div>
+    ${acoes(`salvarValorMes('${cid}','${chave}')`)}`);setTimeout(()=>{const e=document.getElementById('vm_'+cid);if(e)e.focus();},50);}
+function salvarValorMes(cid,chave){const el=document.getElementById('vm_'+cid);const x=num(el?el.value:'');if(!x)return toast('Digite o valor');D.valoresMes[chave]=x;salvar();fecharModal();render();toast('Valor de '+MESES[Number(mesAtual.split('-')[1])-1]+' salvo ✓');}
 function comprasDoMes(m,cartaoId){
   return D.compras.filter(c=>daPessoa(c)&&(!cartaoId||c.cartaoId===cartaoId)).map(c=>{
     const i=difMes(c.mesInicio,m); const p=Number(c.parcelas)||1;
@@ -432,7 +439,7 @@ function telaInicio(){
     h+=`</div></div>`;}
   // 3. vencimentos
   const itens=comFiltro('Todos',()=>[
-    ...contasDoMes(m).map(c=>({tipo:'conta',nome:c.nome,valor:c.valorMes,venc:c.venc,ic:ICONES[c.categoria]||'🧾',chave:c.chave,pago:c.pago,nota:pessoaDe(c)!=='Larissa'?'Da '+(pessoaDe(c)==='Mãe'?'mãe':'namorado'):''})),
+    ...contasDoMes(m).map(c=>({tipo:'conta',nome:c.nome+(c.estimado?' (estimado)':''),valor:c.valorMes,venc:c.venc,ic:ICONES[c.categoria]||'🧾',chave:c.chave,pago:c.pago,nota:pessoaDe(c)!=='Larissa'?'Da '+(pessoaDe(c)==='Mãe'?'mãe':'namorado'):''})),
     ...faturasDoMes(m).filter(f=>f.total>0).map(f=>{const meu=f.compras.filter(c=>pessoaDe(c)==='Larissa').reduce((s,c)=>s+c.valorParcela,0);
       return {tipo:'fatura',cid:f.id,nome:'Fatura '+f.nome,valor:f.total,meu:Math.abs(f.total-meu)>0.01?meu:null,venc:f.venc,ic:'💳',chave:f.chave,pago:f.pago,nota:Math.abs(f.total-meu)>0.01?'O cartão inclui a parte da mãe/namorado':''};})]).sort((a,b)=>a.venc-b.venc);
   h+=`<div class="sec"><div class="sec-tit"><h3>O que vence e quando</h3></div><div class="card">`;
@@ -543,9 +550,10 @@ function telaContas(){
   if(!l.length) h+=`<div class="vazio"><div class="bola">🧾</div>Nenhuma conta aqui.<br>Cadastre aluguel, luz, água, internet...</div>`;
   l.forEach(c=>{const s=status(c.pago,c.venc);
     h+=`<div class="item"><div class="bola" onclick="formConta('${c.id}')">${ICONES[c.categoria]||'🧾'}</div>
-    <div class="item-info" onclick="formConta('${c.id}')"><b>${esc(c.nome)}</b>${tagPessoa(c)}<small>Vence ${fmtData(c.venc)} · ${c.freq==='anual'?'anual':'mensal'}${c.forma?' · '+esc(c.forma):''}</small></div>
-    <div class="item-dir"><b>${brl(c.valorMes)}</b><span class="pill ${s.cls}">${s.txt}</span></div>
-    <button class="btn-pagar ${c.pago?'feito':''}" onclick="marcar('conta','${c.chave}')">${c.pago?'Desfazer':'Paguei'}</button></div>`;});
+    <div class="item-info" onclick="formConta('${c.id}')"><b>${esc(c.nome)}</b>${tagPessoa(c)}<small>Vence ${fmtData(c.venc)} · ${c.freq==='anual'?'anual':'mensal'}${c.forma?' · '+esc(c.forma):''}</small>${c.variavel?`<small style="display:block;margin-top:3px"><a onclick="event.stopPropagation();editarValorMes('${c.id}','${c.chave}')" style="color:var(--roxo);font-weight:600;cursor:pointer">✏️ ${c.estimado?'Preencher valor de '+MESES[Number(mesAtual.split('-')[1])-1]:'Alterar valor'}</a></small>`:''}</div>
+    <div class="item-dir"><b>${brl(c.valorMes)}</b>${c.variavel?`<span class="pill ${c.estimado?'p-vence':'p-pago'}">${c.estimado?'Estimado':'Confirmado ✓'}</span>`:''}<span class="pill ${s.cls}">${s.txt}</span></div>
+    <button class="btn-pagar ${c.pago?'feito':''}" onclick="marcar('conta','${c.chave}')">${c.pago?'Desfazer':'Paguei'}</button></div>
+`;});
   return h+`</div></div>`;
 }
 
@@ -618,7 +626,8 @@ function formConta(cid){
   abrirModal(`<h3>${cid?'Editar':'Nova'} conta</h3>
     ${campo('nome','Nome','text',c.nome,'placeholder="Ex.: Aluguel, Luz, Netflix"')}
     ${sel('tipo','Tipo',[['fixa','Conta fixa'],['assinatura','Assinatura']],c.tipo)}
-    ${campo('valor','Valor normal (R$)','number',c.valor)}
+    ${sel('variavel','O valor',[['0','É fixo (sempre o mesmo)'],['1','Muda todo mês (preencho à mão)']],c.variavel?'1':'0')}
+    ${campo('valor','Valor normal ou média (R$)','number',c.valor)}
     ${cid?`<div class="campo"><label>Valor só de ${nomeMes(mesAtual)} (opcional)</label><input id="f_valorMes" type="number" step="0.01" inputmode="decimal" value="${vm}"><div class="dica">Use para contas que mudam todo mês, como luz e água.</div></div>`:''}
     ${campo('dia','Dia do vencimento','number',c.dia,'min="1" max="31"')}
     ${sel('forma','Como eu pago',['Boleto','Pix','Débito automático','Cartão de crédito','Dinheiro'],c.forma||'Pix')}
@@ -631,7 +640,7 @@ function formConta(cid){
 function salvarConta(cid){
   if(!v('nome')||!num(v('valor'))) return toast('Preencha nome e valor');
   const antigo=D.contas.find(x=>x.id===cid)||{};
-  const o={...antigo,id:cid||id(),nome:v('nome'),tipo:v('tipo'),valor:num(v('valor')),dia:Number(v('dia'))||1,categoria:v('categoria'),freq:v('freq'),mesAnual:Number(v('mesAnual')),inicio:antigo.inicio||mesAtual,pessoa:v('pessoa'),forma:v('forma')};
+  const o={...antigo,id:cid||id(),nome:v('nome'),tipo:v('tipo'),valor:num(v('valor')),dia:Number(v('dia'))||1,categoria:v('categoria'),freq:v('freq'),mesAnual:Number(v('mesAnual')),inicio:antigo.inicio||mesAtual,pessoa:v('pessoa'),forma:v('forma'),variavel:v('variavel')==='1'};
   if(cid){const k=cid+'|'+mesAtual;const vm=v('valorMes');if(vm==='')delete D.valoresMes[k];else D.valoresMes[k]=num(vm);}
   D.contas=D.contas.filter(x=>x.id!==o.id).concat(o);salvar();fecharModal();render();toast('Conta salva');
 }
