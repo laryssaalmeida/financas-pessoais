@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B2A17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Minhas Finanças</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -97,15 +101,17 @@
   .vazio .bola{margin:0 auto 10px;width:52px;height:52px;font-size:22px;background:var(--lilas)}
 
   /* nav */
-  nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--card);display:flex;justify-content:space-around;padding:8px 4px 12px;border-top:1px solid var(--linha);z-index:20}
-  nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--sub);flex:1}
+  nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--card);display:flex;justify-content:space-around;padding:8px 4px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(6,27,15,.06);border-top:1px solid var(--linha);z-index:20}
+  nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:var(--sub);flex:1;min-width:0}
+  nav button[data-aba=adicionar] .ic{background:var(--roxo);color:#fff;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:26px;line-height:1;margin-top:-18px;box-shadow:0 4px 12px rgba(30,107,62,.35)}
+  .app{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
   nav button .ic{font-size:19px}
   nav button.on{color:var(--roxo);font-weight:700}
 
   /* modal */
   .fundo{position:fixed;inset:0;background:rgba(6,27,15,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
   .fundo.on{display:flex}
-  .modal{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:20px 18px 26px;max-height:90vh;overflow-y:auto;animation:sobe .25s ease}
+  .modal{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:20px 18px calc(26px + env(safe-area-inset-bottom));max-height:90vh;overflow-y:auto;animation:sobe .25s ease}
   @keyframes sobe{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
   .modal h3{margin-bottom:14px}
   .campo{margin-bottom:12px}
@@ -253,12 +259,10 @@
 
 <nav id="nav">
   <button data-aba="inicio" class="on"><span class="ic">🏠</span>Início</button>
-  <button data-aba="adicionar"><span class="ic">➕</span>Adicionar</button>
-  <button data-aba="entradas"><span class="ic">💰</span>Entradas</button>
+  <button data-aba="adicionar"><span class="ic" style="font-weight:700">+</span>Adicionar</button>
   <button data-aba="contas"><span class="ic">🧾</span>Contas</button>
   <button data-aba="cartoes"><span class="ic">💳</span>Cartões</button>
-  <button data-aba="gastos"><span class="ic">🛒</span>Gastos</button>
-  <button data-aba="metas"><span class="ic">🎯</span>Metas</button>
+  <button id="navMais" onclick="abrirMais()"><span class="ic">☰</span>Mais</button>
 </nav>
 
 <div class="fundo" id="fundo" onclick="if(event.target===this)fecharModal()"><div class="modal" id="modal"></div></div>
@@ -394,6 +398,7 @@ function renderTopo(){
 /* ================= TELAS ================= */
 function render(){
   renderTopo();renderPessoas();
+  const nm=document.getElementById('navMais');if(nm)nm.classList.toggle('on',['entradas','gastos','metas','detalhes'].includes(aba));
   document.querySelectorAll('nav button, .lateral button[data-aba]').forEach(b=>b.classList.toggle('on',b.dataset.aba===aba));
   const t=document.getElementById('tela');
   t.innerHTML = ({inicio:telaInicio,entradas:telaEntradas,contas:telaContas,cartoes:telaCartoes,gastos:telaGastos,metas:telaMetas,adicionar:telaAdicionar,detalhes:telaDetalhes})[aba]();
@@ -885,6 +890,14 @@ function telaAdicionar(){
   return `<div class="sec"><div class="sec-tit"><h3>O que você quer adicionar?</h3></div><div class="grade-metas">${op.map(([i,t,d,f])=>`<button class="card item" style="text-align:left;margin-bottom:10px;gap:14px;width:100%;display:flex" onclick="${f}"><span class="bola" style="width:46px;height:46px;font-size:20px">${i}</span><span class="item-info"><b>${t}</b><small>${d}</small></span><span style="color:var(--roxo);font-weight:700;font-size:20px">›</span></button>`).join('')}</div></div>`;
 }
 
+function abrirMais(){
+  const op=[['detalhes','📊','Detalhes do mês','Gráficos, previsão e limites'],['entradas','💰','Entradas','O que entrou no mês'],['gastos','🛒','Gastos do dia a dia','Pix, débito e dinheiro'],['metas','🎯','Metas','Reserva e objetivos']];
+  abrirModal(`<h3>Mais opções</h3>${op.map(([a,i,t,d])=>`<button class="item" style="width:100%;text-align:left" onclick="fecharModal();aba='${a}';render();window.scrollTo(0,0)"><span class="bola">${i}</span><span class="item-info"><b>${t}</b><small>${d}</small></span><span style="color:var(--roxo);font-weight:700">›</span></button>`).join('')}
+    <button class="item" style="width:100%;text-align:left" onclick="exportarPlanilha()"><span class="bola">📄</span><span class="item-info"><b>Planilha do mês</b><small>Baixar em Excel</small></span></button>
+    <button class="item" style="width:100%;text-align:left" onclick="abrirMenu()"><span class="bola">⚙️</span><span class="item-info"><b>Opções e backup</b><small>Baixar ou restaurar dados</small></span></button>
+    <div class="modal-acoes" style="margin-top:12px"><button class="b-cancelar" onclick="fecharModal()">Fechar</button></div>`);
+}
+
 /* ================= GRUPOS ================= */
 const CORES_GRUPO=['#1E6B3E','#7C3AED','#D97706','#0E7490','#BE185D','#4A3028','#2563EB','#65A30D'];
 function corGrupo(g){const gs=[...new Set(D.compras.map(x=>x.grupo).filter(Boolean))];return CORES_GRUPO[Math.max(0,gs.indexOf(g))%CORES_GRUPO.length];}
@@ -1052,7 +1065,7 @@ function exportarPlanilha(){
 }
 
 /* ================= INÍCIO ================= */
-document.querySelectorAll('nav button, .lateral button[data-aba]').forEach(b=>b.onclick=()=>{aba=b.dataset.aba;render();window.scrollTo(0,0);});
+document.querySelectorAll('nav button[data-aba], .lateral button[data-aba]').forEach(b=>b.onclick=()=>{aba=b.dataset.aba;render();window.scrollTo(0,0);});
 render();
 </script>
 </body>
