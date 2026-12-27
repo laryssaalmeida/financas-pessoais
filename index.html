@@ -323,6 +323,7 @@ function status(pago,venc){
 function contasDoMes(m){
   return D.contas.filter(c=>daPessoa(c)).filter(c=>{
     if(c.inicio && difMes(c.inicio,m)<0) return false;
+    if(c.fim && difMes(c.fim,m)>0) return false;
     if(c.freq==='anual') return Number(m.split('-')[1])===Number(c.mesAnual||1);
     return true;
   }).map(c=>{
@@ -655,6 +656,7 @@ function formConta(cid){
     ${cid?`<div class="campo"><label>Valor só de ${nomeMes(mesAtual)} (opcional)</label><input id="f_valorMes" type="number" step="0.01" inputmode="decimal" value="${vm}"><div class="dica">Use para contas que mudam todo mês, como luz e água.</div></div>`:''}
     ${campo('dia','Dia do vencimento','number',c.dia,'min="1" max="31"')}
     ${sel('forma','Como eu pago',['Boleto','Pix','Débito automático','Cartão de crédito','Dinheiro'],c.forma||'Pix')}
+    ${(()=>{const ops=[['','Sem data para acabar']];for(let k=0;k<=24;k++){const mm=somaMes(chaveMes(hoje),k);ops.push([mm,'Até '+nomeMes(mm)]);}if(c.fim&&!ops.find(o=>o[0]===c.fim))ops.push([c.fim,'Até '+nomeMes(c.fim)]);return sel('fim','Essa conta acaba?',ops,c.fim||'');})()}
     ${sel('categoria','Categoria',CATEGORIAS,c.categoria)}
     ${sel('pessoa','De quem é',PESSOAS,c.pessoa||(filtroPessoa!=='Todos'?filtroPessoa:'Larissa'))}
     ${sel('freq','Repete',[['mensal','Todo mês'],['anual','Uma vez por ano']],c.freq)}
@@ -664,7 +666,7 @@ function formConta(cid){
 function salvarConta(cid){
   if(!v('nome')||!num(v('valor'))) return toast('Preencha nome e valor');
   const antigo=D.contas.find(x=>x.id===cid)||{};
-  const o={...antigo,id:cid||id(),nome:v('nome'),tipo:v('tipo'),valor:num(v('valor')),dia:Number(v('dia'))||1,categoria:v('categoria'),freq:v('freq'),mesAnual:Number(v('mesAnual')),inicio:antigo.inicio||mesAtual,pessoa:v('pessoa'),forma:v('forma'),variavel:v('variavel')==='1'};
+  const o={...antigo,id:cid||id(),nome:v('nome'),tipo:v('tipo'),valor:num(v('valor')),dia:Number(v('dia'))||1,categoria:v('categoria'),freq:v('freq'),mesAnual:Number(v('mesAnual')),inicio:antigo.inicio||mesAtual,pessoa:v('pessoa'),forma:v('forma'),variavel:v('variavel')==='1',fim:v('fim')};
   if(cid){const k=cid+'|'+mesAtual;const vm=v('valorMes');if(vm==='')delete D.valoresMes[k];else D.valoresMes[k]=num(vm);}
   D.contas=D.contas.filter(x=>x.id!==o.id).concat(o);salvar();fecharModal();render();toast('Conta salva');
 }
